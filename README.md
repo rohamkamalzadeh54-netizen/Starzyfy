@@ -1,0 +1,90 @@
+# Starzify — replica of @Starzify_Bot (from scratch)
+
+A clean-room re-implementation of the **visible behaviour** of `@Starzify_Bot`,
+built in one file (`bot.py`, aiogram 3.x + SQLite). The original bot's real
+source/server is not accessible; its supplier and payment backends are TODO
+stubs here (see "What is stubbed" below). See `REPORT.md` for the full
+exploration report.
+
+## Setup
+
+```bash
+cd starzify-replica
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # put BOT_TOKEN and ADMIN_IDS in .env
+python3 bot.py
+```
+
+## What's inside
+
+- **Forced-join gate** for `@StarziFy` + `@StarziFyReport` (configurable via
+  `.env` / settings table; admins exempt) with the «🔍 بررسی عضویت 🔍» check
+  button.
+- **Main reply keyboard** with the original's stretched (kashida) labels and
+  the same row layout, using Bot API button styles (green row / blue rows /
+  red row).
+- **Shops**: ⭐️ Stars (min 50), 💎 Premium (3/6/12 months), 🪙 Crypto
+  (TON ×3 methods, TRX, DOGS, USDT), 🎁 Gifts (11 gifts, quantity +/−,
+  hide-from-profile toggle, comment ≤128 chars), ❤️ Reactions (min 5),
+  🚀 Boost (disabled alert, as in the original).
+- **Shared invoice system**: discount-balance application, discount codes
+  (seeded `WelcomeCode` = 5%), remove-code, cancel, wallet payment,
+  insufficient-balance error, tracking code per order.
+- **Wallet top-up**: rial (verification-required + gateway-maintenance alert,
+  as observed) and crypto (amount → TRX/TON → invoice with deposit address +
+  per-user memo + Tonkeeper link + Payment Check stub).
+- **Account**: profile, phone verification via contact share, bank-card
+  management (stored masked, pending approval), recent/pending orders,
+  daily dice 🎲 & bowling 🎳 challenges with stored per-day limits.
+- **Referral**: 5%/6%/8% levels, stats, invite banner, withdrawal
+  (min 100,000 Toman), personal discount-code creation for 30 points.
+- **Support / trust / order tracking** screens with the original's usernames.
+- **Waiting-state rule**: pressing any main-menu button, `/start` or `/cancel`
+  always exits the current flow and the new button works immediately.
+- **Admin panel** (`/admin`): stats, pending orders approve/reject (reject =
+  auto-refund), full price/settings editor, discount-code CRUD, user list,
+  balance adjustment, broadcast with preview + confirm.
+
+## Prices
+
+All prices were captured on 2026-11-06 and **float with the market**. They
+live in the `settings` table (seeded from the report) and are editable in
+`/admin → ⚙️ تنظیمات قیمت‌ها`. Per-star seed: 4,523.24 Toman (50 stars =
+226,162 Toman at capture time).
+
+## Coloured buttons & custom emojis — how they work
+
+Telegram Bot API (9.x) buttons accept:
+
+- `style`: `"success"` (green), `"primary"` (blue/teal), `"danger"` (red).
+  There is **no brown style** — in the original bot the brown buttons are the
+  Back/secondary/cancel buttons, so this replica maps brown → default (no
+  style). See the `COLOR_MAP` comment at the top of `bot.py`.
+- `icon_custom_emoji_id`: shows a Telegram custom (premium) emoji on the
+  button.
+
+The helpers `btn()` (inline) and `kbtn()` (reply keyboard) in `bot.py` accept
+`style=` and `emoji_key=`. They use the real fields when the installed aiogram
+supports them (aiogram ≥ 3.22 works natively; verified on 3.31) and silently
+fall back to plain buttons on older versions.
+
+**Honest note about custom emoji IDs:** the original bot's premium-emoji IDs
+*cannot be extracted from Telegram Web*, so `CUSTOM_EMOJI_IDS` at the top of
+`bot.py` ships empty and labels use the standard emoji prefixes (⭐️ 💎 🪙 🎁
+❤️ 🚀 …). To use the real premium emojis: send each premium emoji to your own
+bot, read its `custom_emoji_id` from `message.entities`, paste the IDs into
+`CUSTOM_EMOJI_IDS`, and the buttons will render them automatically.
+
+## What is stubbed (TODO)
+
+- `deliver_order()` — marks the order delivered, credits points/referral
+  commission and notifies admins; replace with the real supplier (Fragment /
+  Stars / Premium / gift delivery) API.
+- "Payment Check" for crypto top-ups — chain/provider lookup not connected.
+- Rial gateway — the original itself shows a maintenance alert; the replica
+  mirrors that.
+- Referral payout — registers an admin notification; real card payout is a stub.
+- Invite banner — text banner; image rendering is a stub.
+- Reaction unit price — derived (`price_per_star / 10`); set the real supplier
+  price before production use.
